@@ -12,7 +12,7 @@ function worker(network: () => Promise<Response>) {
     fetch: network,
     self: { location: { origin: 'https://noteiq.test' }, addEventListener: (type: string, handler: (event: unknown) => void) => handlers.set(type, handler), clients: { claim: async () => {} } },
     caches: {
-      keys: async () => ['noteiq-shell-v14', 'unrelated-cache', 'noteiq-shell-v16', 'noteiq-shell-v17'],
+      keys: async () => ['noteiq-shell-v14', 'unrelated-cache', 'noteiq-shell-v16', 'noteiq-shell-v17', 'noteiq-shell-v18'],
       delete: async (name: string) => { removed.push(name); return true; },
       open: async () => ({ match: async (request: string | Request) => entries.get(key(request)), put: async (request: string | Request, response: Response) => { entries.set(key(request), response); } }),
     },
@@ -48,6 +48,6 @@ describe('Offline app updates', () => {
     app.handlers.get('activate')?.({ waitUntil: (promise: Promise<void>) => { pending = promise; } });
     expect(pending).toBeDefined();
     await pending;
-    expect(app.removed).toEqual(['noteiq-shell-v14', 'noteiq-shell-v16']);
+    expect(app.removed).toEqual(['noteiq-shell-v14', 'noteiq-shell-v16', 'noteiq-shell-v17']);
   });
 });
