@@ -1,4 +1,4 @@
-const cacheName = 'noteiq-shell-v18';
+const cacheName = 'noteiq-shell-v19';
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(async cache => {
     await cache.addAll(['/', '/noteiq.svg', '/study-desk.webp', '/sample.jpg', '/forms/focus.webp', '/forms/focus-page-2.webp', '/forms/trf1.png', '/forms/trf2.png', ...Array.from({ length: 11 }, (_, i) => '/forms/icon-' + i + '.png')]);
