@@ -1,7 +1,7 @@
-const cacheName = 'noteiq-shell-v16';
+const cacheName = 'noteiq-shell-v17';
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(async cache => {
-    await cache.addAll(['/', '/noteiq.svg', '/study-desk.webp', '/sample.jpg', '/sample-notes.jpg.png', '/forms/focus.webp', '/forms/trf1.png', '/forms/trf2.png', ...Array.from({ length: 11 }, (_, i) => '/forms/icon-' + i + '.png')]);
+    await cache.addAll(['/', '/noteiq.svg', '/study-desk.webp', '/sample.jpg', '/forms/focus.webp', '/forms/focus-page-2.webp', '/forms/trf1.png', '/forms/trf2.png', ...Array.from({ length: 11 }, (_, i) => '/forms/icon-' + i + '.png')]);
     const html = await (await cache.match('/')).text();
     const urls = [...html.matchAll(/(?:src|href)="(\/_next\/static\/[^"\s]+)"/g)].map(match => match[1].replaceAll('&amp;', '&'));
     await cache.addAll([...new Set(urls)]);

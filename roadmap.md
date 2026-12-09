@@ -22,3 +22,6 @@
 - [x] Prevent stale offline app copies from retaining broken TRF image links; verified obsolete cache removal, both visible template pages, mobile images, PDF export, and seven focused checks.
 
 - [x] Expand highlights to include meaningful methods and results alongside key terms in both Focus Note formats; 63 checks passed, all three user examples survived repair, and a fresh triangle Photo Focus Note displayed longer method/result highlights without page errors.
+
+- [x] Remove Photo Focus Note from all creation entry points and output formats while preserving saved-note compatibility; verified output cards, tour, choices, and a fresh Focus Note generation with no page errors.
+- [x] Use a blank two-page preview matching the current Focus Note layout and the official blank AVID TRF pages; both previews load correctly and all 64 checks pass.
