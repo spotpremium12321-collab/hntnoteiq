@@ -14,3 +14,5 @@
 - [x] Give TRF drafts the same second-pass student-skeleton treatment as both Focus Note formats; a fresh Biology Photosynthesis TRF scored 0% AI in ZeroGPT, with equations and required prefixes preserved.
 
 - [x] Replace excessive highlighting in both Focus Note formats with selective key phrases and remove the display's automatic sentence highlighting; 51 tests passed and a fresh Photo Focus Note visibly highlighted only short phrases.
+
+- [x] Slightly increase key-phrase highlighting and correct partial-word boundaries in generation and displayed saved notes; 57 tests passed and a fresh Photo Focus Note from the uploaded image displayed complete highlighted phrases.

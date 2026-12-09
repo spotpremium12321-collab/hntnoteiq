@@ -98,9 +98,34 @@ describe("Focus Note generation rules", () => {
     expect(output).toContain('<mark data-color="yellow">ATP</mark>');
     expect(output).toContain('<mark data-color="yellow">Diffusion</mark>');
     for (const bullet of output.match(/<li>[\s\S]*?<\/li>/g) ?? []) {
-      expect(highlightCoverage(bullet)).toBeLessThanOrEqual(0.35);
+      expect(highlightCoverage(bullet)).toBeLessThanOrEqual(0.4);
       expect((bullet.match(/<mark\b/g) ?? []).length).toBeLessThanOrEqual(2);
     }
+    expect(spec.repair?.(repaired)).toEqual(repaired);
+  });
+
+  it.each(["focus-note", "photo-markup"])("keeps slightly fuller important phrases in %s while leaving most words plain", (action) => {
+    const spec = getSpec(action);
+    const body = '<ul><li>Using <mark>distinct elements</mark> and <mark>specific roles</mark>, we explain how parts connect.</li><li>By evaluating <mark>how particles move across membranes</mark>, we can determine the transport method used by cells.</li><li>Other details support the same lesson without requiring an extra highlight.</li></ul>';
+    const input = { ...validFocusNote, sections: [{ ...section("Details"), body }], lessonNotes: Array.from({ length: 4 }, () => ({ heading: "Transport", body })) };
+    const repaired = spec.repair?.(input) as typeof input;
+    const output = action === "focus-note" ? repaired.sections[0]?.body : repaired.lessonNotes[0]?.body;
+    expect(output).toContain('<mark data-color="yellow">specific roles</mark>');
+    expect(output).toContain('<mark data-color="yellow">how particles move across membranes</mark>');
+    expect(output?.replace(/<[^>]+>/g, "")).toBe(body.replace(/<[^>]+>/g, ""));
+  });
+
+  it.each(["focus-note", "photo-markup"])("completes partial-word highlights in %s before counting their budget", (action) => {
+    const spec = getSpec(action);
+    const body = '<ul><li>Using pre<mark>dict</mark>able patterns, we study <mark>struc</mark>tures and compare their roles in the lesson.</li><li>The <mark>photo</mark><mark>synthesis</mark> process stores energy for plants to use later during growth.</li><li>Use <mark>light</mark>-dependent reactions to understand how plants capture energy from sunlight.</li></ul>';
+    const input = { ...validFocusNote, sections: [{ ...section("Details"), body }], lessonNotes: Array.from({ length: 4 }, () => ({ heading: "Patterns", body })) };
+    const repaired = spec.repair?.(input) as typeof input;
+    const output = action === "focus-note" ? repaired.sections[0]?.body : repaired.lessonNotes[0]?.body;
+    expect(output).toContain('<mark data-color="yellow">predictable</mark>');
+    expect(output).toContain('<mark data-color="yellow">structures</mark>');
+    expect(output).toContain('<mark data-color="yellow">photosynthesis</mark>');
+    expect(output).toContain('<mark data-color="yellow">light-dependent</mark>');
+    expect(output?.replace(/<[^>]+>/g, "")).toBe(body.replace(/<[^>]+>/g, ""));
     expect(spec.repair?.(repaired)).toEqual(repaired);
   });
 
@@ -243,7 +268,7 @@ describe("Photo Focus Note rules", () => {
     const repaired = spec.repair?.({ ...photo, lessonNotes: photo.lessonNotes.map((part) => ({ ...part, body })) }) as typeof photo;
     for (const part of repaired.lessonNotes) {
       expect(highlightCoverage(part.body)).toBeGreaterThan(0);
-      expect(highlightCoverage(part.body)).toBeLessThanOrEqual(0.35);
+      expect(highlightCoverage(part.body)).toBeLessThanOrEqual(0.4);
       expect(part.body.match(/<li>/g)).toHaveLength(3);
       expect(part.body.replace(/<\/li><li>/g, " ").replace(/<[^>]+>/g, "")).toBe(plain);
     }

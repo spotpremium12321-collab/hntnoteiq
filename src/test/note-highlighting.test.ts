@@ -19,4 +19,13 @@ describe('Displayed note highlights', () => {
     const body = '<ul><li>Plants use <mark>chlorophyll</mark> to absorb light.</li><li>Glucose stores energy for later use.</li></ul>';
     expect(render(body, 1)).toBe(body.replace('<mark>', '<mark data-color="blue">'));
   });
+
+  it('completes partial words in saved notes without changing the wording', () => {
+    const body = '<ul><li>Use pre<mark>dict</mark>able patterns and <mark>struc</mark>tures to study.</li></ul>';
+    expect(render(body, 2)).toBe('<ul><li>Use <mark data-color="green">predictable</mark> patterns and <mark data-color="green">structures</mark> to study.</li></ul>');
+  });
+
+  it('joins adjacent highlights inside a single word', () => {
+    expect(render('<mark>photo</mark><mark>synthesis</mark> stores energy.', 0)).toBe('<mark data-color="yellow">photosynthesis</mark> stores energy.');
+  });
 });
