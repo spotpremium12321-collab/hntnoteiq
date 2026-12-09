@@ -43,3 +43,5 @@ use the editor.
 - TRF pages overlay editable fields and native typeset work on asset-backed template images; capture the whole pages for export, not the Work area separately, so both arrow markers stay visible.
 
 - TRF work is excluded from student-voice rewriting and math-bearing work is reduced to its equation blocks; TRF editable fields render KaTeX and template pointers belong to this project so generation, saved display, and export stay consistent.
+
+- Version the migrated UI script URL when its contents change, and fetch app scripts network-first in the offline worker; unchanged immutable filenames otherwise retain broken template references across releases.

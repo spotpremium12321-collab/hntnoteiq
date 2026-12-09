@@ -18,3 +18,5 @@
 - [x] Slightly increase key-phrase highlighting and correct partial-word boundaries in generation and displayed saved notes; 57 tests passed and a fresh Photo Focus Note from the uploaded image displayed complete highlighted phrases.
 
 - [x] Restore missing TRF templates and generate equation-only worked calculations with real notation throughout TRF; both Focus Note formats unchanged, 59 checks passed, and a calculus TRF generated with correct derivatives/coordinates and exported to PDF.
+
+- [x] Prevent stale offline app copies from retaining broken TRF image links; verified obsolete cache removal, both visible template pages, mobile images, PDF export, and seven focused checks.
