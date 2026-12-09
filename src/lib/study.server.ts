@@ -24,15 +24,12 @@ const noteProse = S.refine((text) => !/<\/?sub\b/i.test(text) && !/[δΔ]/.test(
   message: 'Use accurate equation notation or clear prose, never malformed number-word hybrids.',
 });
 const sentenceCount = (text: string) => (text.replace(/<[^>]+>/g, ' ').match(/[.!?](?:\s|$)/g) || []).length;
-const highlightedProse = noteProse.refine((text) => (text.match(/<mark\b/gi) || []).length >= 3, {
-  message: 'Highlight at least three important phrases in each lesson note.',
-});
 const lessonNoteProse = noteProse.refine((text) => {
   const bullets = text.match(/<li\b[^>]*>[\s\S]*?<\/li>/gi) || [];
   return bullets.length >= 3 && bullets.length <= 5
-    && bullets.every((bullet) => sentenceCount(bullet) === 1 && (bullet.match(/<mark\b/gi) || []).length >= 3);
+    && bullets.every((bullet) => sentenceCount(bullet) === 1);
 }, {
-  message: 'Use three to five one-sentence bullets with at least three highlighted phrases in every bullet, like a Focus Note.',
+  message: 'Use three to five one-sentence bullets with selective highlights only where important, like a Focus Note.',
 });
 // Photo Focus Note lesson parts use the same one-sentence bullet lines as Focus Notes,
 // because the user's AI checker passes Focus Note lines but flags paragraph prose.
@@ -45,10 +42,9 @@ export function toSentenceBullets(value: unknown) {
 }
 const focusBody = noteProse.refine((text) => {
   const bullets = text.match(/<li\b[^>]*>[\s\S]*?<\/li>/gi) || [];
-  return bullets.length >= 3 && bullets.length <= 5
-    && bullets.every((bullet) => (bullet.match(/<mark\b/gi) || []).length >= 3);
+  return bullets.length >= 3 && bullets.length <= 5;
 }, {
-  message: 'Use three to five bullets with at least three highlighted phrases in every bullet.',
+  message: 'Use three to five bullets with selective highlights only where important.',
 });
 const iconExplanation = noteProse.refine((text) => sentenceCount(text) === 1, {
   message: 'Explain each icon in exactly one complete sentence.',
@@ -132,71 +128,31 @@ export function highlightCoverage(html: string) {
   const highlighted = (html.match(/<mark\b[^>]*>[\s\S]*?<\/mark>/gi) || []).reduce((sum, mark) => sum + words(mark), 0);
   return total ? highlighted / total : 0;
 }
-function ensureHighlights(value: unknown, minimum: number, color: string) {
-  let html = String(value || '');
-  const fill = (body: string) => {
-    let count = (body.match(/<mark\b/gi) || []).length;
-    for (let added = 0; count < minimum && added < minimum; added += 1) {
-      const parts = body.split(/(<[^>]+>)/g);
-      let insideMark = false;
-      let changed = false;
-      for (let index = 0; index < parts.length; index += 1) {
-        const part = parts[index] ?? '';
-        if (/^<mark\b/i.test(part)) { insideMark = true; continue; }
-        if (/^<\/mark>/i.test(part)) { insideMark = false; continue; }
-        if (part.startsWith('<') || insideMark || !/[A-Za-z0-9]/.test(part)) continue;
-        const phrase = part.trim().split(/\s+/).slice(0, 6).join(' ').slice(0, 64).trim();
-        if (!phrase) continue;
-        const start = part.indexOf(phrase);
-        parts[index] = part.slice(0, start) + `<mark data-color="${color}">${phrase}</mark>` + part.slice(start + phrase.length);
-        body = parts.join('');
-        count += 1;
-        changed = true;
-        break;
-      }
-      if (!changed) {
-        const existing = /(<mark\b[^>]*>)([^<]*\s+[^<]*)(<\/mark>)/i.exec(body);
-        if (!existing) break;
-        const words = (existing[2] || '').trim().split(/\s+/);
-        if (words.length < 2) break;
-        const middle = Math.ceil(words.length / 2);
-        const replacement = (existing[1] || '') + words.slice(0, middle).join(' ') + '</mark> '
-          + (existing[1] || '') + words.slice(middle).join(' ') + (existing[3] || '</mark>');
-        body = body.slice(0, existing.index) + replacement + body.slice(existing.index + existing[0].length);
-        count += 1;
-      }
-    }
-    // Count alone can be satisfied by tiny isolated terms. Cover most lesson
-    // wording as well, retaining short unhighlighted gaps and the original text.
-    for (let added = 0; highlightCoverage(body) < 0.7 && added < 100; added += 1) {
-      const parts = body.split(/(<[^>]+>)/g);
-      let insideMark = false;
-      let changed = false;
-      for (let index = 0; index < parts.length; index += 1) {
-        const part = parts[index] ?? '';
-        if (/^<mark\b/i.test(part)) { insideMark = true; continue; }
-        if (/^<\/mark>/i.test(part)) { insideMark = false; continue; }
-        if (part.startsWith('<') || insideMark) continue;
-        const phrase = /\S+(?:\s+\S+){0,3}/.exec(part);
-        if (!phrase) continue;
-        parts[index] = part.slice(0, phrase.index) + `<mark data-color="${color}">${phrase[0]}</mark>` + part.slice(phrase.index + phrase[0].length);
-        body = parts.join('');
-        changed = true;
-        break;
-      }
-      if (!changed) break;
-    }
-    return body;
+// Keep only short, model-selected key phrases. Never fill unmarked prose to meet a quota.
+function selectiveHighlights(value: unknown, color: string) {
+  const html = String(value || '');
+  const trim = (body: string) => {
+    const total = (body.replace(/<[^>]+>/g, ' ').match(/\S+/g) || []).length;
+    let remaining = Math.floor(total * 0.35);
+    let kept = 0;
+    return body.replace(/<mark\b[^>]*>([\s\S]*?)<\/mark>/gi, (_, phrase: string) => {
+      const words = (phrase.replace(/<[^>]+>/g, ' ').match(/\S+/g) || []).length;
+      // Long claims and whole sentences are not selective highlights.
+      if (!words || words > 4 || words > remaining || kept >= 2 || /[.!?]\s*$/.test(phrase)) return phrase;
+      remaining -= words;
+      kept += 1;
+      return `<mark data-color="${color}">${phrase}</mark>`;
+    });
   };
-  if (/<li\b/i.test(html)) return html.replace(/(<li\b[^>]*>)([\s\S]*?)(<\/li>)/gi, (_, open, body, close) => open + fill(body) + close);
-  return fill(html);
+  if (/<li\b/i.test(html)) return html.replace(/(<li\b[^>]*>)([\s\S]*?)(<\/li>)/gi, (_, open, body, close) => open + trim(body) + close);
+  return trim(html);
 }
 export function repairFocusNote(o: any) {
   const colors = ['yellow', 'blue', 'green', 'pink', 'orange', 'purple'];
   return { ...o, sections: (o.sections || []).map((section: any, index: number) => ({
     ...section,
     interaction: stripIconPrefix(section.interaction),
-    body: ensureHighlights(section.body, 3, colors[index % colors.length] ?? 'yellow'),
+    body: selectiveHighlights(section.body, colors[index % colors.length] ?? 'yellow'),
   })) };
 }
 export function repairPhotoMarkup(o: any) {
@@ -250,7 +206,7 @@ export function repairPhotoMarkup(o: any) {
   if (!/^I also learned that\b/.test(summary[4] ?? '')) summary[4] = `I also learned that ${(summary[4] || 'the details support the main idea.').replace(/^I (?:also )?(?:learned|can)\b[,:]?\s*/i, '')}`;
   return { question: compact(o.question, 180), sections, comments, summary,
     highLevelQuestions: o.highLevelQuestions,
-    lessonNotes: o.lessonNotes.map((part: any, index: number) => ({ heading: compact(part.heading, 56), body: ensureHighlights(toSentenceBullets(compact(part.body, 2400)), 3, ['yellow', 'blue', 'green', 'pink'][index % 4] ?? 'yellow') })),
+    lessonNotes: o.lessonNotes.map((part: any, index: number) => ({ heading: compact(part.heading, 56), body: selectiveHighlights(toSentenceBullets(compact(part.body, 2400)), ['yellow', 'blue', 'green', 'pink'][index % 4] ?? 'yellow') })),
   };
 }
 
@@ -364,7 +320,7 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
         prompt: style + ICON_STYLE_NOTES + `Create a Photo Focus Note from the uploaded notes for class "${d.subject}", topic "${d.topic}". `
           + 'question: a concise essential question. For a gas production lab using vinegar and tablets, use exactly: How is the volume of gas produced in a vinegar and tablet reaction systematically tested and measured? '
 + 'sections: 4–6 distinct icons chosen only from Details, Big Idea, Patterns, Unanswered Questions, Rules and Trends; use five whenever the lesson supports five. Each interaction is exactly one complete sentence, using the same structure as a Focus Note: combine a specific lesson observation with its meaning, application, or condition in that sentence, using the student\'s icon sentence openings. For example: "By checking the repeating increases and decreases, you are able to determine how the slope changes across each interval." Never begin with an icon name or generic phrasing such as "Patterns reveals"; the interface adds "Patterns: " itself. Never describe WHERE an icon appears in the pictures. These are numbered icon explanations, separate from lessonNotes. '
-           + 'lessonNotes: exactly 4 different important lesson parts. Each has a short heading and a body of 3–5 bullet points using <ul><li>...</li></ul>, written exactly like Focus Note bullets: each bullet is one short sentence with a concrete lesson fact, using the same openings and shortcuts as Focus Note bullets. Highlight MUCH more: highlight 70–85% of the lesson content, with 3–4 important phrases or claims in EVERY bullet, not just a few isolated words. Use <mark data-color="yellow|green|blue|pink|orange|purple">...</mark> and a different main color per part (yellow, blue, green, pink). Leave small connecting words unhighlighted rather than coloring a whole paragraph. The interface numbers these 1–4 under Notes and places Icons below them. '
+           + 'lessonNotes: exactly 4 different important lesson parts. Each has a short heading and a body of 3–5 bullet points using <ul><li>...</li></ul>, written exactly like Focus Note bullets: each bullet is one short sentence with a concrete lesson fact, using the same openings and shortcuts as Focus Note bullets. Highlight only the most important terms, definitions, conditions, or relationships. Use zero to two short highlighted phrases per bullet, each at most four words, covering no more than 35% of the words; leave most text unhighlighted. Do not highlight full sentences, sentence openings, or connecting words, and do not force a highlight into every bullet. Use <mark data-color="yellow|green|blue|pink|orange|purple">...</mark> and a different main color per part (yellow, blue, green, pink). Leave small connecting words unhighlighted rather than coloring a whole paragraph. The interface numbers these 1–4 under Notes and places Icons below them. '
            + 'For math lessons, explain in clear words what each equation, variable, and relationship represents rather than writing a step-by-step solution in prose. Never use malformed number-word hybrids such as "1twox", "1five x squard", or "four x / 2 sqrt". If an exact equation is useful, use short standard notation such as A = x(10 - x), and double-check every coefficient, exponent, and sign. '
           + 'highLevelQuestions: exactly 3 higher-level questions. comments: 4 brief source-grounded observations, each written with one student skeleton pattern such as "[Concept] means [meaning], by [action], you are able to determine [result]" or "By evaluating [method], you are able to determine [result] for the given [object]"; never plain textbook phrasing. summary: exactly 5 distinct sentences; sentences 1–3 summarize the lesson, sentence 4 starts exactly "I learned that", and sentence 5 starts exactly "I also learned that". '
           + 'Use plain prose without subscript markup or Greek/special math symbols: write Ea rather than E with a subscript, and spell out or omit delta rather than using δ. Use only visible content; write [unclear] rather than guessing unreadable source text. Keep valid percentage coordinates for compatibility, but no outlines will be displayed. Set added=true for added information. '
@@ -378,7 +334,7 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
         voice: true,
         prompt: style + ICON_STYLE_NOTES + `Create a Focus Note for class "${d.subject}", topic "${d.topic}", based only on the uploaded photos. `
           + 'question: one essential question. For a gas production lab using vinegar and tablets, use exactly: How is the volume of gas produced in a vinegar and tablet reaction systematically tested and measured? '
-+ 'sections: 4–6 sections using distinct icons chosen ONLY from Details, Big Idea, Patterns, Unanswered Questions, Rules and Trends; use five whenever the lesson supports five. Include a short content heading and 3–5 bullet points of accurate lesson notes in body using <ul><li>...</li></ul>; each bullet is exactly one short icon-style sentence. Highlight MUCH more: highlight 70–85% of the lesson content in EVERY bullet, marking important definitions, relationships, examples and conclusions rather than only isolated terms. Use at least 3–5 highlighted phrases or claims per bullet with <mark data-color="yellow|blue|green|pink|orange|purple">...</mark>, using a different main color per section in order yellow, blue, green, pink, orange, purple. Leave small connecting words unhighlighted rather than coloring whole paragraphs. '
++ 'sections: 4–6 sections using distinct icons chosen ONLY from Details, Big Idea, Patterns, Unanswered Questions, Rules and Trends; use five whenever the lesson supports five. Include a short content heading and 3–5 bullet points of accurate lesson notes in body using <ul><li>...</li></ul>; each bullet is exactly one short icon-style sentence. Highlight only the most important terms, definitions, conditions, or relationships. Use zero to two short highlighted phrases per bullet, each at most four words, covering no more than 35% of the words; leave most text unhighlighted. Do not highlight full sentences, sentence openings, or connecting words, and do not force a highlight into every bullet. Mark selected phrases with <mark data-color="yellow|blue|green|pink|orange|purple">...</mark>, using a different main color per section in order yellow, blue, green, pink, orange, purple. Leave small connecting words unhighlighted rather than coloring whole paragraphs. '
            + 'interaction: exactly one complete sentence, using the same structure as a Photo Focus Note: combine a specific lesson observation with its meaning, application, or condition in that sentence, using the student\'s icon sentence openings. For example: "By checking the repeating increases and decreases, you are able to determine how the slope changes across each interval." Never begin with an icon name or generic phrasing such as "Patterns reveals"; the interface adds "Patterns: " itself. Never give a photo location or revision instruction. Use the canonical icon name in the interface, with Big Idea displayed as Big Ideas. comments: exactly 5 concise explanations; interaction is used for any remaining section. '
            + 'For math lessons, explain in clear words what each equation, variable, and relationship represents rather than writing a step-by-step solution in prose. Never use malformed number-word hybrids such as "1twox", "1five x squard", or "four x / 2 sqrt". If an exact equation is useful, use short standard notation such as A = x(10 - x), and double-check every coefficient, exponent, and sign. '
            + 'highLevelQuestions: exactly 3 thoughtful higher-level questions. comments: exactly 5 concise explanations, each written with one student skeleton pattern such as "[Concept] means [meaning], by [action], you are able to determine [result]" or "By evaluating [method], you are able to determine [result] for the given [object]"; never plain textbook phrasing. summary: exactly 5 concise sentences; sentences 1–3 synthesize the lesson, sentence 4 starts exactly "I learned that", and sentence 5 starts exactly "I also learned that". Do NOT include connection/revision space, an applying-learning activity, or those phase headings. The interface places Source pictures after all notes, then HLQ, then Summary. '
@@ -499,7 +455,6 @@ export function acceptVoiceLine(slot: VoiceSlot, next: unknown): string {
   if (slot.prefix && !text.startsWith(slot.prefix)) return slot.text;
   if (slot.kind === 'work' && (text.length > 180 || /\[unclear\]|\\(?:begin|end)\{/i.test(text))) return slot.text;
   if (slot.equations?.some((equation) => !text.includes(equation))) return slot.text;
-  if (slot.kind === 'bullet' && (text.match(/<mark\b/gi) || []).length < 2) return slot.text;
   if (slot.kind !== 'bullet' && /<mark\b/i.test(text)) return slot.text;
   return text;
 }
@@ -532,7 +487,7 @@ export function applyVoiceLines(o: any, slots: VoiceSlot[], lines: unknown[]): a
 
 export const VOICE_PROMPT = PLAIN_WRITING_RUBRIC + SKELETON_STYLE + `Rewrite each input line so it follows one of the student skeleton patterns above, filled with that line's own lesson facts. Return a JSON object {"lines": [...]} with exactly one rewritten line for each input line, in the same order. Preserve facts, meaning, numbers, units, and equations. Each line stays ONE complete sentence, questions end with a question mark. Keep the exact starts I learned that and I also learned that when present; the required word that is exempt only within those starts. Keep Within the lesson when present. Use no em dashes. Keep the student's own links such as you are able to determine, such that, although this is the case, every time we, and as if instead of smoothing them into textbook phrasing.
 TRF lines: keep each vocabulary opening through the word means, keep I know and I also know that exactly, keep every $...$ equation unchanged, and keep each work line under 180 characters. Do not turn a work line into a list or add a second equation.
-Highlights: retain the input mark colors and wrap important phrases in <mark data-color="COLOR"> tags, covering most content while leaving small connecting words outside. Never add marks to unmarked lines. Use no other HTML. Avoid abbreviations with internal periods.
+Highlights: retain input mark colors but highlight only essential terms or key relationships in <mark data-color="COLOR"> tags. Use zero to two phrases of at most four words per bullet, no more than 35% of its words. Leave most wording unhighlighted; never mark whole sentences or filler. Remove unnecessary marks instead of expanding them. Never add marks to unmarked lines. Use no other HTML. Avoid abbreviations with internal periods.
 Examples of the target rhythm only, never as lesson facts:
 "By checking the atom counts on both sides, you are able to determine the rxn is balanced since the same atoms appear on each side."
 "Equations such that it mixes x and y terms usually require implicit differentiation."

@@ -86,6 +86,24 @@ describe("Student-style science notes", () => {
 });
 
 describe("Focus Note generation rules", () => {
+  it.each(["focus-note", "photo-markup"])("removes whole-sentence and excessive highlights in %s without changing words", (action) => {
+    const spec = getSpec(action);
+    const body = '<ul><li><mark>By evaluating the concentration gradient, you are able to determine which way particles move across the membrane.</mark></li><li>Using <mark>ATP</mark> and <mark>protein pumps</mark>, you are able to determine how <mark>active transport</mark> moves particles against their gradient.</li><li><mark>Diffusion</mark> moves particles from a higher concentration to a lower concentration across the membrane without using energy.</li></ul>';
+    const input = { ...validFocusNote, sections: validFocusNote.sections.map((part) => ({ ...part, body })), lessonNotes: Array.from({ length: 4 }, () => ({ heading: "Transport", body })) };
+    const repaired = spec.repair?.(input) as typeof input;
+    const output = action === "focus-note" ? repaired.sections[0]?.body : repaired.lessonNotes[0]?.body;
+    if (!output) throw new Error("Missing repaired body");
+    expect(output.replace(/<[^>]+>/g, "")).toBe(body.replace(/<[^>]+>/g, ""));
+    expect(output).toContain('<li>By evaluating the concentration gradient,');
+    expect(output).toContain('<mark data-color="yellow">ATP</mark>');
+    expect(output).toContain('<mark data-color="yellow">Diffusion</mark>');
+    for (const bullet of output.match(/<li>[\s\S]*?<\/li>/g) ?? []) {
+      expect(highlightCoverage(bullet)).toBeLessThanOrEqual(0.35);
+      expect((bullet.match(/<mark\b/g) ?? []).length).toBeLessThanOrEqual(2);
+    }
+    expect(spec.repair?.(repaired)).toEqual(repaired);
+  });
+
   it("allows four to six allowed Depth & Complexity icon sections", () => {
     const spec = getSpec("focus-note");
     expect(spec.schema.safeParse(validFocusNote).success).toBe(true);
@@ -107,16 +125,16 @@ describe("Focus Note generation rules", () => {
     expect(spec.schema.safeParse({ ...validFocusNote, sections }).success).toBe(false);
   });
 
-  it("requires three to five bullets with at least three highlights per bullet after repair", () => {
+  it("allows a single important highlight without forcing more, while requiring three to five bullets", () => {
     const spec = getSpec("focus-note");
     if (!spec.strict) throw new Error("Missing strict Focus Note specification");
     const oneHighlight = "<ul><li><mark>One phrase</mark> is highlighted but another is not.</li><li><mark>Two</mark> and <mark>three</mark>.</li><li><mark>Four</mark> and <mark>five</mark>.</li></ul>";
-    expect(spec.strict.safeParse({ ...validFocusNote, sections: [{ ...section("Big Idea"), body: oneHighlight }, ...validFocusNote.sections.slice(1)] }).success).toBe(false);
+    expect(spec.strict.safeParse({ ...validFocusNote, sections: [{ ...section("Big Idea"), body: oneHighlight }, ...validFocusNote.sections.slice(1)] }).success).toBe(true);
     const sixBullets = `<ul>${Array.from({ length: 6 }, () => "<li><mark>First phrase</mark> and <mark>second phrase</mark>.</li>").join("")}</ul>`;
     expect(spec.strict.safeParse({ ...validFocusNote, sections: [{ ...section("Big Idea"), body: sixBullets }, ...validFocusNote.sections.slice(1)] }).success).toBe(false);
   });
 
-  it("repairs sparse highlights without changing the lesson wording", () => {
+  it("preserves sparse highlights and never adds highlights to ordinary prose", () => {
     const spec = getSpec("focus-note");
     if (!spec.strict || !spec.repair) throw new Error("Missing Focus Note repair");
     const sparse = "<ul><li><mark>Area</mark> depends on both side lengths.</li><li>The perimeter constraint gives y = 20 - x.</li><li>The derivative locates critical points.</li></ul>";
@@ -126,16 +144,17 @@ describe("Focus Note generation rules", () => {
     expect(result.error?.issues).toBeUndefined();
     expect(result.success).toBe(true);
     expect(repaired.sections[0]?.body.replace(/<[^>]+>/g, "")).toContain("depends on both side lengths");
-    expect(repaired.sections[0]?.body.match(/<mark\b/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(repaired.sections[0]?.body.match(/<mark\b/g)).toHaveLength(1);
+    expect(repaired.sections[0]?.body).toContain("<li>The derivative locates critical points.</li>");
     expect(repaired.sections[0]?.interaction).toBe("The equation relates area to width while the constraint limits the possible side lengths.");
   });
 
-  it("highlights most lesson content in every bullet, not just isolated terms", () => {
+  it("leaves unmarked lesson content alone instead of highlighting everything", () => {
     const spec = getSpec("focus-note");
     const body = "<ul><li>Cells regulate movement across membranes through selective permeability and specialized transport proteins.</li><li>Passive transport follows concentration gradients without requiring additional cellular energy for movement.</li><li>Active transport requires energy to move particles against their concentration gradient.</li></ul>";
     const repaired = spec.repair?.({ ...validFocusNote, sections: [{ ...section("Details"), body }] }) as typeof validFocusNote;
     const result = repaired.sections[0]?.body ?? "";
-    for (const bullet of result.match(/<li>[\s\S]*?<\/li>/g) ?? []) expect(highlightCoverage(bullet)).toBeGreaterThanOrEqual(0.7);
+    for (const bullet of result.match(/<li>[\s\S]*?<\/li>/g) ?? []) expect(highlightCoverage(bullet)).toBe(0);
     expect(result.replace(/<[^>]+>/g, "")).toBe(body.replace(/<[^>]+>/g, ""));
   });
 
@@ -218,13 +237,15 @@ describe("Photo Focus Note rules", () => {
     expect(strict.safeParse({ ...photo, lessonNotes: [...photo.lessonNotes, lessonNote] }).success).toBe(false);
   });
 
-  it("highlights most content in each Photo Focus Note lesson part with varied section colors", () => {
-    const body = "Positive and negative ions alternate throughout the lattice structure. Opposite charges attract neighboring ions and keep the structure stable. The repeating arrangement explains the properties observed in ionic compounds.";
+  it("preserves selective key terms in Photo Focus Note parts with varied section colors", () => {
+    const plain = "Positive and negative ions alternate throughout the lattice structure. Opposite charges attract neighboring ions and keep the structure stable. The repeating arrangement explains the properties observed in ionic compounds.";
+    const body = plain.replace("ions", "<mark>ions</mark>").replace("Opposite charges", "<mark>Opposite charges</mark>").replace("ionic compounds", "<mark>ionic compounds</mark>");
     const repaired = spec.repair?.({ ...photo, lessonNotes: photo.lessonNotes.map((part) => ({ ...part, body })) }) as typeof photo;
     for (const part of repaired.lessonNotes) {
-      expect(highlightCoverage(part.body)).toBeGreaterThanOrEqual(0.7);
+      expect(highlightCoverage(part.body)).toBeGreaterThan(0);
+      expect(highlightCoverage(part.body)).toBeLessThanOrEqual(0.35);
       expect(part.body.match(/<li>/g)).toHaveLength(3);
-      expect(part.body.replace(/<\/li><li>/g, " ").replace(/<[^>]+>/g, "")).toBe(body);
+      expect(part.body.replace(/<\/li><li>/g, " ").replace(/<[^>]+>/g, "")).toBe(plain);
     }
     expect(new Set(repaired.lessonNotes.map((part) => part.body.match(/data-color="([^"]+)"/)?.[1])).size).toBe(4);
     expect(strict.safeParse(repaired).success).toBe(true);
@@ -236,7 +257,7 @@ describe("Photo Focus Note rules", () => {
     const twoInOne = { heading: "Ionic lattice", body: "<ul><li><mark>One</mark> <mark>idea</mark> <mark>is</mark> here. Another follows.</li><li><mark>A</mark> <mark>b</mark> <mark>c</mark>.</li><li><mark>A</mark> <mark>b</mark> <mark>c</mark>.</li></ul>" };
     expect(strict.safeParse({ ...photo, lessonNotes: [twoInOne, ...photo.lessonNotes.slice(1)] }).success).toBe(false);
     const oneHighlight = { heading: "Ionic lattice", body: "<ul><li><mark>One idea</mark> is here.</li><li><mark>A</mark> <mark>b</mark> <mark>c</mark>.</li><li><mark>A</mark> <mark>b</mark> <mark>c</mark>.</li></ul>" };
-    expect(strict.safeParse({ ...photo, lessonNotes: [oneHighlight, ...photo.lessonNotes.slice(1)] }).success).toBe(false);
+    expect(strict.safeParse({ ...photo, lessonNotes: [oneHighlight, ...photo.lessonNotes.slice(1)] }).success).toBe(true);
   });
 
   it("requires three higher-level questions", () => {
@@ -356,7 +377,7 @@ describe("Student-voice rewrite pass", () => {
   it("keeps the original line when a rewrite breaks the field's rules", () => {
     expect(acceptVoiceLine({ text: "Pumps need ATP.", kind: "sentence" }, "Pumps need ATP. They push ions.")).toBe("Pumps need ATP.");
     expect(acceptVoiceLine({ text: "I learned that pumps need ATP.", kind: "summary", prefix: "I learned that" }, "Pumps need ATP to work.")).toBe("I learned that pumps need ATP.");
-    expect(acceptVoiceLine({ text: '<mark data-color="blue">A</mark> b <mark data-color="blue">c</mark>.', kind: "bullet" }, "No highlights at all here.")).toContain("<mark");
+    expect(acceptVoiceLine({ text: '<mark data-color="blue">A</mark> b <mark data-color="blue">c</mark>.', kind: "bullet" }, "No highlights at all here.")).toBe("No highlights at all here.");
     expect(acceptVoiceLine({ text: "Why?", kind: "question" }, "This is not a question.")).toBe("Why?");
   });
 

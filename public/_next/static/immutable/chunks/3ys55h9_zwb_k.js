@@ -65,9 +65,7 @@ function noteiqMarkupTree(input){let source=noteiqPlainMath(input).replace(/\(IM
     function nqTrfClean(text) { return String(text||'').replace(/^\s*(?:\?\s*|EQ:\s*)/i,''); }
     function nqHighlight(text,idx) {
       let colors=['yellow','blue','green','pink','orange','purple'],color=colors[idx%6];
-      let html=nqPlain(text).replace(/<mark\b[^>]*>/gi,'<mark data-color="'+color+'">');
-      html=html.replace(/<li>([\s\S]*?)<\/li>/gi,(_,body)=>'<li>'+(body.includes('<mark')?body:body.replace(/^([^<]{1,100})/, '<mark data-color="'+color+'">$1</mark>'))+'</li>');
-      return html.includes('<mark')?html:html.replace(/^([^<]{1,100})/,'<mark data-color="'+color+'">$1</mark>');
+      return nqPlain(text).replace(/<mark\b[^>]*>/gi,'<mark data-color="'+color+'">');
     }
     function nqMath({text}) {
       return (0,v.jsx)('div',{children:String(text||'').split(/(\$\$[\s\S]*?\$\$|\$[^$]+\$)/g).map((part,idx)=>part.startsWith('$')?(0,v.jsx)('span',{dangerouslySetInnerHTML:{__html:hA(part.replace(/^\$+|\$+$/g,''),{throwOnError:false,strict:false,trust:false,displayMode:part.startsWith('$$')}).toMarkup()}},idx):(0,v.jsx)('span',{children:part},idx))});

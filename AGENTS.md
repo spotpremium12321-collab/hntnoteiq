@@ -38,6 +38,6 @@ use the editor.
 - AI output schemas use homogeneous arrays with local validation for position-specific rules, because Gemini rejects tuple-style JSON Schema items arrays.
 - Photo Focus Note lesson parts use one-sentence <ul><li> bullets like Focus Notes (repair converts paragraphs), because the user's AI checker flags paragraph prose.
 - Photo Focus Note output separates icon explanations from lesson parts, and both Focus Note formats share strict icon-explanation validation so independent sentence counts and layout remain enforceable.
-- Focus Note highlight repair enforces substantial word coverage per bullet or lesson part, not just mark counts; preserve source wording and distinct section colors so sparse AI highlighting cannot slip through.
+- Both Focus Note formats apply the same selective-highlight repair before and after voice rewriting, preserving wording and section colors without adding marks; this prevents either generation pass from flooding notes with highlights.
 - TRF Word export embeds the rendered form pages to preserve rubric borders and math placement exactly.
 - TRF pages overlay editable fields and native typeset work on asset-backed template images; capture the whole pages for export, not the Work area separately, so both arrow markers stay visible.
