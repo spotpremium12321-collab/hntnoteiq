@@ -62,7 +62,7 @@ function noteiqMarkupTree(input){let source=noteiqPlainMath(input).replace(/\(IM
     }
     function nqIcon(icon) { return icon==='Big Idea'?'Big Ideas':icon; }
     function nqPlain(text) { return String(text||'').replace(/<\/?sub\b[^>]*>/gi,'').replace(/[δΔ]/g,''); }
-    function nqTrfClean(text) { return String(text||'').replace(/^\s*(?:\?\s*|EQ:\s*)/i,''); }
+    function nqTrfClean(text) { return String(text||'').replace(/^\s*(?:\?\s*|EQ:\s*)/i,'').replace(/\b([a-z])\s+(squared|cubed)\b/gi,(_,variable,power)=>'$'+variable+'^'+(power.toLowerCase()==='squared'?'2':'3')+'$'); }
     function nqHighlight(text,idx) {
       let colors=['yellow','blue','green','pink','orange','purple'],color=colors[idx%6];
       return nqPlain(text).replace(/<\/mark><mark\b[^>]*>/gi,'').replace(/([\p{L}\p{N}_’'\-]*)<mark\b[^>]*>([\s\S]*?)<\/mark>([\p{L}\p{N}_’'\-]*)/giu,(_,before,phrase,after)=>'<mark data-color="'+color+'">'+before+phrase+after+'</mark>');
@@ -72,18 +72,18 @@ function noteiqMarkupTree(input){let source=noteiqPlainMath(input).replace(/\(IM
     }
     function nqWork({steps}) {
       let marker=(symbol,label)=>(0,v.jsxs)('span',{className:'trf-aha','aria-label':label,children:[(0,v.jsx)('span',{children:'←'}),(0,v.jsx)('strong',{children:symbol})]});
-      return (0,v.jsx)('div',{className:'trf-work-typeset',children:steps.map((step,idx)=>(0,v.jsxs)('div',{className:'trf-equation',children:[(0,v.jsx)(nqMath,{text:step.work}),idx===0?marker('!','Aha arrow points to the first work step'):idx===steps.length-1?marker('?','Question arrow points to the final work step'):null]},idx))});
+      return (0,v.jsx)('div',{className:'trf-work-typeset',children:steps.map((step,idx)=>(0,v.jsxs)('div',{className:'trf-equation',children:[(0,v.jsx)(nqMath,{text:(String(step.work).match(/\$\$[\s\S]*?\$\$|\$[^$]+\$/g)||[step.work]).join('\n')}),idx===0?marker('!','Aha arrow points to the first work step'):idx===steps.length-1?marker('?','Question arrow points to the final work step'):null]},idx))});
     }
     function hC({n:note,files:files,edit:edit}) {
       let focus=note.focus,trf=note.trf;
-      let box=(x,y,w,h,path,value)=>(0,v.jsx)(hT,{x,y,w,h,path,value,edit});
+      let box=(x,y,w,h,path,value)=>(0,v.jsx)(hT,{x,y,w,h,path,value,edit,children:trf?(0,v.jsx)(nqMath,{text:nqTrfClean(value)}):void 0});
       let form=(name,children)=>(0,v.jsxs)('article',{className:'sheet trf-sheet',children:[(0,v.jsx)('img',{className:'form-base',src:s6(name,files),alt:'AVID tutorial form',width:768,height:994}),children]},name);
       let student=(0,v.jsxs)('div',{className:'focus-doc-student',children:[(0,v.jsx)('div',{onClick:()=>edit('profile.name',note.profile.name),children:note.profile.name||'Name'}),(0,v.jsx)('div',{onClick:()=>edit('date',note.date),children:nqDate(note.date)}),(0,v.jsx)('div',{onClick:()=>edit('period',note.period),children:'Period '+(note.period||'__')})]});
       let header=(0,v.jsxs)('header',{className:'focus-doc-header',children:[student,(0,v.jsx)('h1',{className:'focus-doc-title',onClick:()=>edit('title',note.title),children:(0,v.jsx)('mark',{className:'doc-title-highlight',children:nqTitle(note)})})]});
       let trfField=(label,path,value,className='')=>(0,v.jsxs)('div',{className:'trf-field '+className,children:[(0,v.jsx)('span',{children:label}),(0,v.jsx)('button',{type:'button',onClick:()=>edit(path,value||''),children:value||' '})]});
       if(trf) return (0,v.jsxs)(v.Fragment,{children:[
         (0,v.jsxs)('article',{className:'sheet trf-sheet trf-template trf-template-one',children:[
-          (0,v.jsx)('img',{className:'trf-template-background',src:"/__l5e/assets-v1/7803957c-1293-46fb-a45c-273d49e5560b/trf-template-page-1.jpeg",alt:'AVID Tutorial Request Form page one template',width:768,height:992}),
+          (0,v.jsx)('img',{className:'trf-template-background',src:"/__l5e/assets-v1/3b02aa9e-1eae-473e-a989-7a2fccb0a417/trf-template-page-1.jpeg",alt:'AVID Tutorial Request Form page one template',width:768,height:992}),
           box(14,5.6,61,2.4,'profile.name',note.profile.name),
           box(20,8.7,38,2.4,'profile.teacher',note.profile.teacher),box(70,8.7,22,2.4,'profile.tutor',note.profile.tutor),
           box(13,11.7,18,2.4,'date',nqDate(note.date)),box(43.7,11.7,5.2,2.4,'profile.avid',note.profile.avid||note.period),box(57.5,11.7,34.5,2.4,'subject',note.subject),
@@ -94,12 +94,12 @@ function noteiqMarkupTree(input){let source=noteiqPlainMath(input).replace(/\(IM
           ...trf.know.map((line,idx)=>box(12,85.5+idx*5.5,77,4.6,'trf.know.'+idx,line))
         ]}),
         (0,v.jsxs)('article',{className:'sheet trf-sheet trf-template trf-template-two',children:[
-          (0,v.jsx)('img',{className:'trf-template-background',src:"/__l5e/assets-v1/5728ba13-6a48-48e9-b2bf-5e1dfbe44bcf/trf-template-page-2.jpeg",alt:'AVID Tutorial Request Form critical thinking and tutorial question template',width:768,height:993}),
+          (0,v.jsx)('img',{className:'trf-template-background',src:"/__l5e/assets-v1/28909d16-deee-4320-8f7a-cbddd32e0b9a/trf-template-page-2.jpeg",alt:'AVID Tutorial Request Form critical thinking and tutorial question template',width:768,height:993}),
           (0,v.jsxs)('div',{className:'trf-template-work',children:[
             (0,v.jsxs)('div',{className:'trf-work-grid',children:[
               (0,v.jsxs)('section',{children:[(0,v.jsx)('h3',{children:'Work:'}),(0,v.jsx)(nqWork,{steps:trf.steps})]}),
               (0,v.jsxs)('section',{children:[(0,v.jsx)('h3',{children:'Steps:'}),...trf.steps.map((step,idx)=>(0,v.jsx)('p',{onClick:()=>edit('trf.steps.'+idx+'.description',step.description),children:(idx+1)+'. '+step.description},idx))]})]}),
-            (0,v.jsxs)('section',{className:'trf-confusion',children:[(0,v.jsx)('h3',{children:'Point of Confusion:'}),(0,v.jsx)('p',{onClick:()=>edit('trf.confusion',trf.confusion),children:nqTrfClean(trf.confusion)})]})
+            (0,v.jsxs)('section',{className:'trf-confusion',children:[(0,v.jsx)('h3',{children:'Point of Confusion:'}),(0,v.jsx)('p',{onClick:()=>edit('trf.confusion',trf.confusion),children:(0,v.jsx)(nqMath,{text:nqTrfClean(trf.confusion)})})]})
           ]}),
           box(9.5,85.4,81,8.3,'trf.tutorial',nqTrfClean(trf.tutorial))
         ]})

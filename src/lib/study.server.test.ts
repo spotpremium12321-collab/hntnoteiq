@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { buildRequest, highlightCoverage, extractVoiceLines, applyVoiceLines, acceptVoiceLine } from "./study.server";
+import { buildRequest, highlightCoverage, extractVoiceLines, applyVoiceLines, acceptVoiceLine, trfWorkOnly } from "./study.server";
 
 const focusBody = `<ul>
   <li><mark data-color="yellow">Cell membranes</mark> regulate <mark data-color="yellow">transport</mark> while <mark data-color="yellow">selective permeability</mark> controls movement.</li>
@@ -371,6 +371,26 @@ describe("TRF study draft rules", () => {
     expect(spec.schema.safeParse({ ...validTRF, steps: long }).success).toBe(false);
   });
 
+  it("keeps TRF Work equation-only and preserves all intermediate calculations", () => {
+    const work = 'By evaluating the derivative: $2+(2y-1)y\'=0$\n$y\'=\\frac{-2}{2y-1}$';
+    expect(trfWorkOnly(work)).toBe('$2+(2y-1)y\'=0$\n$y\'=\\frac{-2}{2y-1}$');
+    const repaired = spec.repair?.({ ...validTRF, steps: [{ work, description: "Differentiate both sides" }, ...validTRF.steps.slice(1)] }) as typeof validTRF;
+    expect(repaired.steps[0]?.work).toBe(trfWorkOnly(work));
+    expect(repaired.steps[0]?.work).not.toContain('By evaluating');
+  });
+
+  it("accepts numeric substitution and final coordinates across TRF work lines", () => {
+    const steps = [
+      { work: '$2+(2y-1)y\'=0$\n$y\'=\\frac{-2}{2y-1}$', description: 'Differentiate both sides' },
+      { work: '$-2\\ne0$\n$2y-1=0$\n$y=\\frac12$', description: 'Check tangent conditions' },
+      { work: '$2x+\\frac14-\\frac12=1$\n$x=\\frac58$\n$(\\frac58,\\frac12)$', description: 'Substitute and solve' },
+    ];
+    expect(spec.schema.safeParse({ ...validTRF, steps }).success).toBe(true);
+    const slots = extractVoiceLines({ ...validTRF, steps });
+    expect(slots.some((slot) => slot.kind === 'work')).toBe(false);
+    expect(applyVoiceLines({ ...validTRF, steps }, slots, slots.map((slot) => slot.text)).steps).toEqual(steps);
+  });
+
   it("does not return fabricated rubric scores or participation", () => {
     const parsed = spec.schema.parse({ ...validTRF, score: 50, participated: true });
     expect(parsed).not.toHaveProperty("score");
@@ -433,7 +453,7 @@ describe("Student-voice rewrite pass", () => {
       tutorial: "How do derivatives locate a maximum?",
     };
     const slots = extractVoiceLines(trf);
-    expect(slots).toHaveLength(8);
+    expect(slots).toHaveLength(7);
     const lines = slots.map((slot) => slot.kind === "question"
       ? slot.text
       : slot.kind === "work"

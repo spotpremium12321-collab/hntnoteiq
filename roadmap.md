@@ -16,3 +16,5 @@
 - [x] Replace excessive highlighting in both Focus Note formats with selective key phrases and remove the display's automatic sentence highlighting; 51 tests passed and a fresh Photo Focus Note visibly highlighted only short phrases.
 
 - [x] Slightly increase key-phrase highlighting and correct partial-word boundaries in generation and displayed saved notes; 57 tests passed and a fresh Photo Focus Note from the uploaded image displayed complete highlighted phrases.
+
+- [x] Restore missing TRF templates and generate equation-only worked calculations with real notation throughout TRF; both Focus Note formats unchanged, 59 checks passed, and a calculus TRF generated with correct derivatives/coordinates and exported to PDF.

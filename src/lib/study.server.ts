@@ -216,6 +216,11 @@ export function repairPhotoMarkup(o: any) {
   };
 }
 
+export function trfWorkOnly(text: string) {
+  const equations = text.match(/\$\$[\s\S]*?\$\$|\$[^$]+\$/g);
+  return equations?.length ? equations.join('\n') : text;
+}
+
 const trfSchema = z.object({
   topic: S.refine((text) => text.trim().split(/\s+/).length <= 2, "Use a one- or two-word topic."),
   initial: S.refine((text) => !/\[unclear\]/i.test(text), 'Always provide a lesson-grounded initial question.'),
@@ -228,7 +233,7 @@ const trfSchema = z.object({
     'Use the requested I know / I also know that prefixes.',
   ),
   steps: z.array(z.object({
-    work: S.max(180, 'Keep each work entry compact enough for the Work column.').refine((text) => !/\[unclear\]/i.test(text), 'Provide reviewable work rather than an unclear marker.').refine((text) => !/\\(?:begin|end)\{/i.test(text), 'Use one short equation per step instead of a LaTeX environment.'),
+    work: S.max(180, 'Keep each work entry compact enough for the Work column.').refine((text) => !/\[unclear\]/i.test(text), 'Provide reviewable work rather than an unclear marker.').refine((text) => !/\\(?:begin|end)\{/i.test(text), 'Use separate short equations instead of a LaTeX environment.'),
     description: S.refine((text) => {
       const words = text.trim().split(/\s+/).length;
       return words >= 2 && words <= 5;
@@ -350,13 +355,14 @@ export function buildRequest(action: unknown, data: unknown): Spec | null {
     case 'trf':
       return {
         schema: trfSchema,
+        repair: (o: any) => ({ ...o, steps: o.steps.map((step: any) => ({ ...step, work: trfWorkOnly(step.work) })) }),
         voice: true,
-        voicePreserve: { initial: Boolean(d.initial), confusion: Boolean(d.stuck) },
+        voicePreserve: { initial: true, confusion: Boolean(d.stuck) },
         prompt: style + `Prepare an editable TRF STUDY DRAFT for class "${d.subject}", topic "${d.topic}" from the uploaded photos. Apply this style to every written field, including initial, vocabulary, know, step descriptions, confusion, and tutorial, while preserving every required prefix, length limit, and equation format. `
           + `Visible questions: ${JSON.stringify(d.questions || [])}. Student's selected initial question: ${d.initial || ''}. Student's stated confusion: ${d.stuck || ''}. `
           + 'topic: exactly one or two words (e.g. Optimization). initial: ALWAYS provide a usable question. Whenever the source contains any mathematical, chemistry, physics, or other calculation-based lesson content, ALWAYS choose a question that requires visible mathematical work. Prefer the easiest complete worked example, such as mole-to-mole conversions for AP Chemistry or an optimization problem requiring primary and secondary equations, substitution, differentiation, and solving. Only choose a conceptual question when the source contains no calculation-based content anywhere. If there is no visible question, create the easiest lesson-grounded calculation study question from visible concepts without inventing numerical givens; never write [unclear] for initial. source: the exact class name followed by " note". question: retain a short internal lesson description for compatibility; no EQ is displayed. '
-          + 'vocabulary: exactly two strings. Each starts with the academic word, then "means", then a student skeleton filled with concrete lesson specifics, for example "Chlorophyll means the green pigment inside chloroplasts, by tracing captured sunlight, you are able to determine where light absorption occurs." Never write a dictionary-style definition such as "Chlorophyll: green pigment absorbing light." know: exactly two factual statements, first starting "I know", second "I also know that"; after each required prefix continue with a student skeleton, for example "I know by evaluating the inputs, you are able to determine that light, water, and carbon dioxide are the starting matter." Use plain-language sentences for descriptions; keep LaTeX equations only in steps.work. These are suggested statements for student review, not claims of personal participation. '
-          + 'steps: exactly three corresponding work/description pairs. For math/chemistry show correctly solved equations in work, with proper LaTeX inside $...$ for fractions, exponents, subscripts and units, never computer-style raw syntax. Keep each work entry compact enough for a narrow column: use exactly one short equation per entry, distribute multi-part work across the three entries, and never use LaTeX environments such as aligned. For conceptual lessons give concrete reasoning or a diagram description grounded in the notes. Never use [unclear] as work. Each description is exactly 2–5 words, such as "Write area function" or "Differentiate both sides". Open each work entry with a short student skeleton clause about what the step does, then the one short equation, and use a different skeleton in each of the three entries. Double-check calculations; never invent numerical givens. '
+          + 'vocabulary: exactly two strings. Each starts with the academic word, then "means", then a student skeleton filled with concrete lesson specifics, for example "Chlorophyll means the green pigment inside chloroplasts, by tracing captured sunlight, you are able to determine where light absorption occurs." Never write a dictionary-style definition such as "Chlorophyll: green pigment absorbing light." know: exactly two factual statements, first starting "I know", second "I also know that"; after each required prefix continue with a student skeleton, for example "I know by evaluating the inputs, you are able to determine that light, water, and carbon dioxide are the starting matter." Use real mathematical notation in EVERY TRF field where a formula is needed, including initial, vocabulary, know, confusion, and tutorial: enclose equations in $...$, use x^2 rather than x squared, and use proper fractions and derivatives. Keep the exact original problem, numbers, signs, and goal in initial; do not paraphrase away the equation. These are suggested statements for student review, not claims of personal participation. '
+          + 'steps: exactly three corresponding work/description pairs. For math, chemistry, or physics, work contains ONLY actual equations, substitutions, numeric calculations, and results in LaTeX $...$: NO prose, NO student sentence openings, NO explanations. Each entry may contain up to three short equations separated by newlines, within 180 characters; never use LaTeX environments. Show the original equation, intermediate algebra, and final answer across the three entries so a student can follow how to solve the selected problem using its given numbers. Keep explanations ONLY in the 2–5 word description such as "Differentiate both sides" or "Substitute and solve". For implicit differentiation show the differentiated relation before isolating dy/dx. For HT/VT show both numerator and denominator checks, substitutions into the original curve, final coordinate pairs, and explicitly state no solution when a condition is impossible. Example for 2x+y^2-y=1: work 1 "$2+(2y-1)\\frac{dy}{dx}=0$\n$\\frac{dy}{dx}=\\frac{-2}{2y-1}$"; work 2 "$\\mathrm{HT}: -2\\ne0$\n$\\mathrm{HT}: \\varnothing$\n$\\mathrm{VT}: 2y-1=0\\Rightarrow y=\\frac12$"; work 3 "$2x+\\frac14-\\frac12=1$\n$x=\\frac58$\n$\\mathrm{VT}: (\\frac58,\\frac12)$". This example is ONLY a format reference; use the uploaded problem rather than copying it into unrelated lessons. For non-math lessons use concrete source-grounded reasoning or symbolic diagrams without invented calculations. Never use [unclear] as work. Double-check calculations; never invent numerical givens. '
           + 'confusion: preserve the student\'s stated confusion if provided; otherwise suggest a gap to REVIEW, not an invented personal experience. Write confusion with one student skeleton such as "The limit of [concept] is [meaning] as if [comparison]." or "If [condition] that means it is always [result] there as well." Do not prefix confusion with a question mark. tutorial: a question based on that confusion, different from the initial question, written with an HLQ skeleton such as "How does utilizing [method] shorten the steps of solving for [goal]?", with no EQ label. The interface adds ! and ? arrows anchored to the work, labels the left column Work: and the right column Steps:, and does not display an EQ. '
           + 'Use a different student skeleton in every TRF field and never repeat one skeleton twice in the same draft. Fill every bracket with concrete lesson specifics such as names, values, or locations rather than abstract paraphrase. '
           + 'Do not assign scores, check tutorial participation boxes, claim a tutorial happened, or imitate handwriting. Use [unclear] when missing evidence prevents completion. '
@@ -429,11 +435,6 @@ export function extractVoiceLines(o: any): VoiceSlot[] {
       kind: 'sentence',
       prefix: index === 0 ? 'I know' : 'I also know that',
     }));
-    for (const step of o.steps) slots.push({
-      text: step.work,
-      kind: 'work',
-      equations: String(step.work).match(/\$[^$]+\$/g) || [],
-    });
     slots.push({ text: o.confusion, kind: 'sentence' });
     slots.push({ text: o.tutorial, kind: 'question' });
     return slots;
@@ -474,7 +475,6 @@ export function applyVoiceLines(o: any, slots: VoiceSlot[], lines: unknown[]): a
     out.initial = take();
     out.vocabulary = out.vocabulary.map(() => take());
     out.know = out.know.map(() => take());
-    out.steps = out.steps.map((step: any) => ({ ...step, work: take() }));
     out.confusion = take();
     out.tutorial = take();
     return out;
@@ -501,18 +501,14 @@ Examples of the target rhythm only, never as lesson facts:
 Lines to rewrite (JSON array):
 `;
 
-const TRF_VOICE_PROMPT = PLAIN_WRITING_RUBRIC + SKELETON_STYLE + `Rewrite the ten TRF input lines into the student's exact field-by-field sentence patterns. Return {"lines": [...]} with exactly ten lines in the same order. Keep every fact, number, unit, and $...$ equation from the input. Do not add lesson facts. Each line is one sentence, and each work line stays under 180 characters.
-1. Initial question: "How do [lesson concepts] help us [goal]?" Use "How does" for a singular concept. Keep it answerable by the work and under 14 words.
-2. First vocabulary line: "[Exact term] means [plain meaning], by [action], you are able to determine [result]."
-3. Second vocabulary line: use the exact same pattern as line 2: "[Exact term] means [plain meaning], by [action], you are able to determine [result]." Do not use "by [action] lets you find" or add an extra clause with and.
-4. First knowledge line: "I know by evaluating [method or inputs], you are able to determine [specific result]."
-5. Second knowledge line: "I also know that [short source-backed fact]." Use 8–14 words after the prefix.
-6. First work line: "By evaluating [method], you are able to determine [result] for the given [object]: [unchanged equation]."
-7. Second work line: "Furthermore, in order to find [goal], you just [action]: [unchanged equation]."
-8. Third work line: "However, if there is [source-supported condition or exception] then [specific result]: [unchanged equation]." Use a real condition from the lesson or worked problem, never the unrelated Every time we pattern.
-9. Confusion: "The [part] of [concept] is [meaning] as if [specific comparison]." Keep the student's stated confusion when one was supplied and stay under 20 words.
-10. Tutorial question: "How does utilizing [method] shorten the steps of solving for [goal]?" Stay under 18 words.
-Use concrete everyday nouns from the lesson instead of abstract phrases like reaction locations, chloroplast structures, initial materials, or process of producing. Use the student's exact connectors instead of polishing them into textbook prose. Keep vocabulary openings through means and the I know / I also know that prefixes exactly. Never omit an equation, use an em dash, add HTML, or write more than one sentence per line.
+const TRF_VOICE_PROMPT = PLAIN_WRITING_RUBRIC + SKELETON_STYLE + `Rewrite the seven TRF prose input lines. Return {"lines": [...]} with exactly seven lines in the same order. Work and step descriptions are NOT included and must never be rewritten. Preserve every fact, number, unit, and $...$ equation verbatim. Use real mathematical notation, never replace an equation with words such as squared.
+1. Initial question: preserve the complete problem, equation, given numbers, and goal verbatim; do not shorten it.
+2–3. Vocabulary: keep the exact term through means, then a source-grounded definition and application.
+4. First knowledge line: keep I know exactly, then a source-grounded fact.
+5. Second knowledge line: keep I also know that exactly, then a different source-grounded fact.
+6. Confusion: preserve the specific mathematical condition or calculation being reviewed.
+7. Tutorial question: keep it different from the initial problem and tied to the confusion.
+Use the student's sentence patterns for prose only, never add or alter equations. Keep each prose line one sentence and questions ending with a question mark.
 Lines to rewrite (JSON array):
 `;
 

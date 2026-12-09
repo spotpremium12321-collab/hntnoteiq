@@ -41,3 +41,5 @@ use the editor.
 - Both Focus Note formats apply the same selective-highlight repair before and after voice rewriting, completing selected word boundaries while preserving wording and section colors without marking unselected prose; the display also completes boundaries for saved notes.
 - TRF Word export embeds the rendered form pages to preserve rubric borders and math placement exactly.
 - TRF pages overlay editable fields and native typeset work on asset-backed template images; capture the whole pages for export, not the Work area separately, so both arrow markers stay visible.
+
+- TRF work is excluded from student-voice rewriting and math-bearing work is reduced to its equation blocks; TRF editable fields render KaTeX and template pointers belong to this project so generation, saved display, and export stay consistent.
