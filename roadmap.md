@@ -20,3 +20,5 @@
 - [x] Restore missing TRF templates and generate equation-only worked calculations with real notation throughout TRF; both Focus Note formats unchanged, 59 checks passed, and a calculus TRF generated with correct derivatives/coordinates and exported to PDF.
 
 - [x] Prevent stale offline app copies from retaining broken TRF image links; verified obsolete cache removal, both visible template pages, mobile images, PDF export, and seven focused checks.
+
+- [x] Expand highlights to include meaningful methods and results alongside key terms in both Focus Note formats; 63 checks passed, all three user examples survived repair, and a fresh triangle Photo Focus Note displayed longer method/result highlights without page errors.

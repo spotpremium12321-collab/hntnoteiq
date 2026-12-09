@@ -98,8 +98,8 @@ describe("Focus Note generation rules", () => {
     expect(output).toContain('<mark data-color="yellow">ATP</mark>');
     expect(output).toContain('<mark data-color="yellow">Diffusion</mark>');
     for (const bullet of output.match(/<li>[\s\S]*?<\/li>/g) ?? []) {
-      expect(highlightCoverage(bullet)).toBeLessThanOrEqual(0.4);
-      expect((bullet.match(/<mark\b/g) ?? []).length).toBeLessThanOrEqual(2);
+      expect(highlightCoverage(bullet)).toBeLessThanOrEqual(0.65);
+      expect((bullet.match(/<mark\b/g) ?? []).length).toBeLessThanOrEqual(3);
     }
     expect(spec.repair?.(repaired)).toEqual(repaired);
   });
@@ -125,6 +125,17 @@ describe("Focus Note generation rules", () => {
     expect(output).toContain('<mark data-color="yellow">structures</mark>');
     expect(output).toContain('<mark data-color="yellow">photosynthesis</mark>');
     expect(output).toContain('<mark data-color="yellow">light-dependent</mark>');
+    expect(output?.replace(/<[^>]+>/g, "")).toBe(body.replace(/<[^>]+>/g, ""));
+    expect(spec.repair?.(repaired)).toEqual(repaired);
+  });
+
+  it.each(["focus-note", "photo-markup"])("retains the user's triangle methods and results alongside existing terms in %s", (action) => {
+    const spec = getSpec(action);
+    const body = '<ul><li>By evaluating <mark>opposite over adjacent ratios</mark>, you are able to <mark>determine the remaining side lengths for the given reference triangle</mark>.</li><li>Using the <mark>Pythagorean theorem</mark>, you are able to determine the <mark>hypotenuse length by adding squared legs and taking the square root</mark>.</li><li>Every time we evaluate <mark>Quadrant I</mark>, we <mark>assign positive signs</mark> to each ratio and then <mark>obtain positive reciprocal function values</mark>.</li></ul>';
+    const input = { ...validFocusNote, sections: [{ ...section("Details"), body }], lessonNotes: Array.from({ length: 4 }, () => ({ heading: "Triangle ratios", body })) };
+    const repaired = spec.repair?.(input) as typeof input;
+    const output = action === "focus-note" ? repaired.sections[0]?.body : repaired.lessonNotes[0]?.body;
+    expect(output).toBe(body.replaceAll('<mark>', '<mark data-color="yellow">'));
     expect(output?.replace(/<[^>]+>/g, "")).toBe(body.replace(/<[^>]+>/g, ""));
     expect(spec.repair?.(repaired)).toEqual(repaired);
   });
@@ -268,7 +279,7 @@ describe("Photo Focus Note rules", () => {
     const repaired = spec.repair?.({ ...photo, lessonNotes: photo.lessonNotes.map((part) => ({ ...part, body })) }) as typeof photo;
     for (const part of repaired.lessonNotes) {
       expect(highlightCoverage(part.body)).toBeGreaterThan(0);
-      expect(highlightCoverage(part.body)).toBeLessThanOrEqual(0.4);
+      expect(highlightCoverage(part.body)).toBeLessThanOrEqual(0.65);
       expect(part.body.match(/<li>/g)).toHaveLength(3);
       expect(part.body.replace(/<\/li><li>/g, " ").replace(/<[^>]+>/g, "")).toBe(plain);
     }
